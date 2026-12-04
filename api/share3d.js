@@ -25,6 +25,22 @@ module.exports = async (req, res) => {
   if (!b || typeof b !== 'object') b = {};
   const APP_KEY = process.env.MINAR_APP_KEY || '';
   if (!APP_KEY || b.appKey !== APP_KEY) { res.status(401).json({ ok: false, error: 'unauthorized' }); return; }
+  // Temporary link (user, 4 Dec 2026: «bir martalik, 10 kun», no Telegram, no Blob): start -> part ... -> done, kept in Redis.
+  if (b.action === 'start' || b.action === 'part' || b.action === 'done') {
+    const temp = require('../lib/share-store');
+    if (!temp.configured()) { res.status(500).json({ ok: false, error: 'kv-not-configured' }); return; }
+    try {
+      if (b.action === 'start') { const r = await temp.start(b); res.status(200).json({ ok: true, id: r.id, until: r.until, piece: temp.PIECE }); return; }
+      if (b.action === 'part') { await temp.part(String(b.id || ''), String(b.level || ''), Number(b.n), b.data); res.status(200).json({ ok: true }); return; }
+      const m = await temp.done(String(b.id || ''));
+      const origin = process.env.MINAR_PUBLIC_ORIGIN || ((req.headers['x-forwarded-proto'] || 'https') + '://' + req.headers.host);
+      res.status(200).json({ ok: true, url: origin + '/3d/' + b.id + '.' + store.sign(b.id), until: m.until });
+    } catch (e) {
+      const msg = String(e.message || e), known = /^(bad-|no-share|already-done|missing-part|too-big)/.test(msg);
+      res.status(known ? 400 : 502).json({ ok: false, error: /OOM|maxmemory|max.*size|limit/i.test(msg) ? 'storage-full' : msg });
+    }
+    return;
+  }
   if (!store.configured()) { res.status(500).json({ ok: false, error: 'telegram-not-configured' }); return; }
   try {
     // the data: from the temporary blob (production), or inline (small test / local server)

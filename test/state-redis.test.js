@@ -80,3 +80,23 @@ test('bot recipients move to Redis; a late Blob copy joins the lists', async () 
   process.env.TELEGRAM_CHAT_ID = '5';
   assert.deepEqual((await bot.allChats()).sort(), ['11', '22', '5']);
 });
+
+test('a login deleted in the admin panel is not brought back by the old Blob copy, and can be made again', async () => {
+  redis.clear(); blobDown = true;
+  blobFiles = { 'https://b.test/minar-accounts/state-v.json': JSON.stringify({ accounts: { sinov: oldAccount('sinov', 'p1'), kamol: oldAccount('kamol', 'p2') } }) };
+  const s = crypto.randomBytes(16).toString('hex');
+  assert.equal((await accounts.importVerifier('sinov', s, verifier('p1', s))).ok, true);
+  // what the admin panel does (minar-license-server dropAccount): remove + mark deleted, flags kept
+  const doc = JSON.parse(redis.get('minar:accounts'));
+  delete doc.accounts.sinov; doc.deleted = { sinov: new Date().toISOString() };
+  redis.set('minar:accounts', JSON.stringify(doc));
+  assert.equal((await accounts.login('sinov', 'p1')).error, 'no-account');
+  blobDown = false; now += 11 * 60e3;
+  assert.equal((await accounts.login('kamol', 'p2')).ok, true, 'other old accounts are merged in');
+  assert.equal((await accounts.login('sinov', 'p1')).error, 'no-account', 'the deleted one stays deleted');
+  const s2 = crypto.randomBytes(16).toString('hex');
+  assert.equal((await accounts.importVerifier('sinov', s2, verifier('yangi', s2))).ok, true, 'the login can be made again');
+  const after = JSON.parse(redis.get('minar:accounts'));
+  assert.equal(after.deleted.sinov, undefined);
+  assert.equal((await accounts.login('sinov', 'yangi')).ok, true);
+});

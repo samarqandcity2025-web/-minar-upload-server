@@ -7,6 +7,6 @@
     "@vercel/blob": "^0.27.0"
   },
   "scripts": {
-    "test": "node --test test/doc.test.js test/phone.test.js test/review.test.js test/share3d-temp.test.js test/state-redis.test.js"
+    "test": "node --test test/doc.test.js test/phone.test.js test/review.test.js test/share3d-temp.test.js test/state-redis.test.js test/file-relay.test.js"
   }
 }

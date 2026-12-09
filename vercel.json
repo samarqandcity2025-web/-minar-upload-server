@@ -25,6 +25,9 @@
     },
     "api/viewdoc.js": {
       "maxDuration": 30
+    },
+    "api/notify.js": {
+      "maxDuration": 60
     }
   }
 }
